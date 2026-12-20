@@ -3,41 +3,114 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QR Attendance - Login</title>
+  <title>Admin Login — QR Attendance</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #f4f6f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-    .card { background: white; padding: 28px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 320px; }
-    input, button { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border-radius: 6px; border: 1px solid #ccc; }
-    button { background: #2563eb; color: white; border: none; font-weight: bold; cursor: pointer; }
-    .hint { font-size: 12px; color: #555; margin-top: 12px; }
-    #msg { color: #dc2626; font-size: 14px; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #f4f6f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .card {
+      background: #ffffff;
+      padding: 32px 28px;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      width: 100%;
+      max-width: 360px;
+    }
+    h2 { margin: 0 0 6px; color: #0f172a; font-size: 22px; }
+    p.sub { margin: 0 0 20px; font-size: 13px; color: #64748b; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #475569; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      margin: 6px 0 14px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      outline: none;
+    }
+    input:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    #msg {
+      color: #dc2626;
+      font-size: 13px;
+      margin-top: 12px;
+      text-align: center;
+      min-height: 18px;
+    }
   </style>
 </head>
 <body>
   <div class="card">
-    <h2>QR Attendance Login</h2>
-    <input id="identifier" placeholder="Username / USN" />
-    <input id="password" type="password" placeholder="Password" />
-    <button onclick="login()">Sign In</button>
-    <p id="msg"></p>
+    <h2>Admin Sign In</h2>
+    <p class="sub">Authorized faculty &amp; event organizers only</p>
 
+    <label for="identifier">Admin Username</label>
+    <input id="identifier" placeholder="admin" autocomplete="username" />
+
+    <label for="password">Password</label>
+    <input id="password" type="password" placeholder="Enter password" autocomplete="current-password" />
+
+    <button onclick="login()">Sign In to Dashboard</button>
+    <p id="msg"></p>
   </div>
+
   <script>
     async function login() {
       const identifier = document.getElementById('identifier').value.trim();
       const password = document.getElementById('password').value;
-      const res = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier, password })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        document.getElementById('msg').innerText = data.error;
+      const msg = document.getElementById('msg');
+
+      if (!identifier || !password) {
+        msg.innerText = 'Please enter both username and password.';
         return;
       }
-      window.location.href = data.user.role === 'admin' ? '/admin.html' : '/student.html';
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier, password })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          msg.innerText = data.error || 'Invalid credentials.';
+          return;
+        }
+        if (data.user.role !== 'admin') {
+          msg.innerText = 'Only admin accounts can sign in here.';
+          return;
+        }
+        window.location.href = '/admin.html';
+      } catch (err) {
+        msg.innerText = 'Could not connect to server.';
+      }
     }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') login();
+    });
   </script>
 </body>
 </html>

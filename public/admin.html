@@ -3,61 +3,218 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Dashboard - QR Attendance</title>
+  <title>Admin Dashboard — QR Attendance</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 24px; max-width: 800px; margin: auto; }
-    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
-    input, button { padding: 10px; margin-right: 8px; border-radius: 6px; border: 1px solid #ccc; }
-    button { background: #2563eb; color: white; border: none; cursor: pointer; font-weight: bold; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: #f4f6f9;
+      color: #0f172a;
+      padding: 24px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 22px; }
+    .card {
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      margin-bottom: 18px;
+      border: 1px solid #e2e8f0;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    input {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      flex: 1;
+      min-width: 220px;
+    }
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
     button.green { background: #16a34a; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-    th { background: #f1f5f9; }
-    #qrBox { text-align: center; margin-top: 16px; }
+    button.outline {
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      font-weight: 600;
+    }
+    .share-bar {
+      margin-top: 14px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .share-url {
+      font-size: 13px;
+      color: #334155;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      word-break: break-all;
+    }
+    #qrBox {
+      text-align: center;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid #e2e8f0;
+    }
+    #qrImg {
+      max-width: 220px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px;
+      background: #ffffff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 10px 12px;
+      text-align: left;
+    }
+    th {
+      background: #f1f5f9;
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #475569;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
   </style>
 </head>
 <body>
-  <h1>Admin Attendance Dashboard</h1>
-  <div class="card">
-    <input id="sessionTitle" placeholder="Session Title (e.g. ISE Lab)" style="width: 260px;" />
-    <button onclick="createSession()">Start Session</button>
-    <button class="green" id="exportBtn" style="display:none;" onclick="exportCSV()">Download CSV</button>
-    <div id="qrBox" style="display:none;">
-      <h3 id="activeTitle"></h3>
-      <img id="qrImg" alt="Dynamic QR Code" />
-      <p>Refreshing in <b id="timer">20</b> seconds</p>
+  <div class="wrap">
+    <div class="top">
+      <h1>Admin Attendance Dashboard</h1>
+      <button class="outline" onclick="window.location.href='/'">Logout</button>
     </div>
-  </div>
 
-  <div class="card">
-    <h3>Live Attendees</h3>
-    <table>
-      <thead><tr><th>Name</th><th>USN / ID</th><th>Timestamp</th></tr></thead>
-      <tbody id="attendees"></tbody>
-    </table>
+    <div class="card">
+      <div class="controls">
+        <input id="sessionTitle" placeholder="Session Title (e.g. ISE Lab)" />
+        <button onclick="createSession()">Start Session</button>
+        <button class="green" id="exportBtn" style="display:none;" onclick="exportCSV()">Download CSV</button>
+      </div>
+
+      <div class="share-bar">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;">Shareable Student Link (No Login)</div>
+          <span class="share-url" id="studentLinkText"></span>
+        </div>
+        <button class="outline" onclick="copyLink()" id="copyBtn">Copy Link</button>
+      </div>
+
+      <div id="qrBox" style="display:none;">
+        <h3 id="activeTitle"></h3>
+        <img id="qrImg" alt="Dynamic QR Code" />
+        <p>Refreshing in <b id="timer">20</b> seconds</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">Live Attendees</h3>
+        <span class="badge" id="attendeeBadge">0 Present</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Name</th><th>USN / ID</th><th>Timestamp</th></tr>
+        </thead>
+        <tbody id="attendees">
+          <tr><td colspan="3" style="text-align:center;color:#64748b;">Start a session to view live attendees.</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <script>
     let currentSessionId = null;
     let countdown = 20;
+    let qrTimer = null;
+    let attendanceTimer = null;
+
+    // Automatically display the current origin's /student.html link
+    const studentUrl = `${window.location.origin}/student.html`;
+    document.getElementById('studentLinkText').innerText = studentUrl;
+
+    function copyLink() {
+      const temp = document.createElement('textarea');
+      temp.value = studentUrl;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      const btn = document.getElementById('copyBtn');
+      btn.innerText = 'Copied!';
+      setTimeout(() => { btn.innerText = 'Copy Link'; }, 1800);
+    }
 
     async function createSession() {
-      const title = document.getElementById('sessionTitle').value || 'Class Session';
+      const title = document.getElementById('sessionTitle').value.trim() || 'Class Session';
       const res = await fetch('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title })
       });
-      if (!res.ok) return alert('Please log in as admin first.');
+      if (!res.ok) {
+        alert('Please log in as admin first.');
+        window.location.href = '/';
+        return;
+      }
       const data = await res.json();
       currentSessionId = data.id;
+      countdown = 20;
+
       document.getElementById('activeTitle').innerText = title;
       document.getElementById('qrBox').style.display = 'block';
       document.getElementById('exportBtn').style.display = 'inline-block';
+      document.getElementById('timer').innerText = countdown;
+
+      if (qrTimer) clearInterval(qrTimer);
+      if (attendanceTimer) clearInterval(attendanceTimer);
 
       loadQR();
       loadAttendance();
-      setInterval(() => {
+
+      qrTimer = setInterval(() => {
         countdown--;
         if (countdown <= 0) {
           countdown = 20;
@@ -65,7 +222,8 @@
         }
         document.getElementById('timer').innerText = countdown;
       }, 1000);
-      setInterval(loadAttendance, 3000);
+
+      attendanceTimer = setInterval(loadAttendance, 3000);
     }
 
     async function loadQR() {
@@ -79,6 +237,14 @@
       if (!currentSessionId) return;
       const res = await fetch(`/api/sessions/${currentSessionId}/attendance`);
       const rows = await res.json();
+      document.getElementById('attendeeBadge').innerText = `${rows.length} Present`;
+
+      if (!rows.length) {
+        document.getElementById('attendees').innerHTML =
+          '<tr><td colspan="3" style="text-align:center;color:#64748b;">Waiting for students to scan...</td></tr>';
+        return;
+      }
+
       document.getElementById('attendees').innerHTML = rows
         .map(r => `<tr><td>${r.name}</td><td>${r.identifier}</td><td>${r.timestamp}</td></tr>`)
         .join('');

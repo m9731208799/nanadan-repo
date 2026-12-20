@@ -3,31 +3,118 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Scanner - QR ATtendance</title>
+  <title>Student Scanner — QR Attendance</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
-    body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 20px; text-align: center; }
-    #reader { max-width: 340px; margin: 20px auto; background: white; padding: 10px; border-radius: 10px; }
-    #status { font-size: 16px; font-weight: bold; margin-top: 15px; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #f4f6f9;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .card {
+      width: 100%;
+      max-width: 390px;
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      text-align: center;
+      border: 1px solid #e2e8f0;
+    }
+    h2 { margin: 0 0 6px; color: #0f172a; font-size: 21px; }
+    p.sub { margin: 0 0 16px; font-size: 13px; color: #64748b; }
+    label { display: block; text-align: left; font-size: 12px; font-weight: 600; color: #475569; }
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 12px;
+      margin: 5px 0 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+    }
+    button, .file-btn {
+      width: 100%;
+      display: block;
+      padding: 11px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .file-btn {
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    input[type="file"] { display: none; }
+    #reader {
+      width: 100%;
+      margin: 14px 0;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0f172a;
+    }
+    #status {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 12px 0 0;
+      color: #334155;
+      min-height: 20px;
+    }
   </style>
 </head>
 <body>
-  <h2>Scan Live Attendance QR</h2>
-  <div id="reader"></div>
-  <p id="status">Point your camera at the screen...</p>
+  <div class="card">
+    <h2>Mark Attendance</h2>
+    <p class="sub">No login required — enter your details &amp; scan</p>
+
+    <label for="studentName">Full Name</label>
+    <input type="text" id="studentName" placeholder="Your Full Name" />
+
+    <label for="studentUsn">USN / ID</label>
+    <input type="text" id="studentUsn" placeholder="e.g. 1DA25IS408" />
+
+    <button onclick="startCamera()">Open Back Camera &amp; Scan</button>
+    <label class="file-btn" for="qrFileInput">Upload QR Photo Instead</label>
+    <input type="file" id="qrFileInput" accept="image/*" />
+
+    <div id="reader"></div>
+    <p id="status">Enter your details, then tap to scan.</p>
+  </div>
 
   <script>
     let scanningPaused = false;
-    async function onScanSuccess(decodedText) {
+    let isRunning = false;
+    const html5QrCode = new Html5Qrcode('reader');
+    const statusEl = document.getElementById('status');
+
+    async function handleDecoded(decodedText) {
       if (scanningPaused) return;
+      const name = document.getElementById('studentName').value.trim();
+      const identifier = document.getElementById('studentUsn').value.trim();
+
+      if (!name || !identifier) {
+        statusEl.style.color = '#dc2626';
+        statusEl.innerText = 'Please enter your Name and USN first.';
+        return;
+      }
+
       scanningPaused = true;
-      const statusEl = document.getElementById('status');
       try {
         const payload = JSON.parse(decodedText);
         const res = await fetch('/api/attendance/scan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ ...payload, name, identifier })
         });
         const data = await res.json();
         statusEl.style.color = res.ok ? '#16a34a' : '#dc2626';
@@ -39,8 +126,44 @@
       setTimeout(() => { scanningPaused = false; }, 3000);
     }
 
-    const html5QrcodeScanner = new Html5QrcodeScanner('reader', { fps: 10, qrbox: 220 });
-    html5QrcodeScanner.render(onScanSuccess);
+    async function startCamera() {
+      const name = document.getElementById('studentName').value.trim();
+      const identifier = document.getElementById('studentUsn').value.trim();
+      if (!name || !identifier) {
+        statusEl.style.color = '#dc2626';
+        statusEl.innerText = 'Enter your Name and USN before starting the camera.';
+        return;
+      }
+      try {
+        if (isRunning) {
+          await html5QrCode.stop();
+          isRunning = false;
+        }
+        statusEl.style.color = '#334155';
+        statusEl.innerText = 'Starting back camera...';
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          handleDecoded
+        );
+        isRunning = true;
+        statusEl.innerText = 'Point your camera at the QR code...';
+      } catch (err) {
+        statusEl.style.color = '#dc2626';
+        statusEl.innerText = 'Camera busy or blocked. Try "Upload QR Photo Instead".';
+      }
+    }
+
+    document.getElementById('qrFileInput').addEventListener('change', async (e) => {
+      if (!e.target.files.length) return;
+      try {
+        const decodedText = await html5QrCode.scanFile(e.target.files[0], true);
+        handleDecoded(decodedText);
+      } catch (err) {
+        statusEl.style.color = '#dc2626';
+        statusEl.innerText = 'Could not read a valid QR code from that image.';
+      }
+    });
   </script>
 </body>
 </html>

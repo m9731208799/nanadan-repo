@@ -18,7 +18,11 @@ app.use(
     saveUninitialized: false
   })
 );
-app.use(express.static(path.join(__dirname, 'public')));
+app.get('/', (req, res) => {
+     res.sendFile(path.join(__dirname, 'public', 'student.html'));
+   });
+
+   app.use(express.static(path.join(__dirname, 'public')));
 
 // Login
 app.post('/api/login', (req, res) => {
@@ -77,79 +81,59 @@ app.get('/api/sessions/:id/qr', (req, res) => {
   );
 });
 
-// Student: Scan QR Code
 app.post('/api/attendance/scan', (req, res) => {
-  if (!req.session.user || req.session.user.role !== 'student') {
-    return res.status(403).json({ error: 'Please log in as a student first.' });
-  }
-  const { session_id, token } = req.body;
-  const studentId = req.session.user.id;
+const sessionId = req.body.session_id || req.body.sessionId;
+const { token, name, identifier } = req.body;
 
+  if (!sessionId || !token || !name || !identifier) {
+    return res.status(400).json({ error: 'Missing QR data, Name, or USN.' });
+  }
+
+  // 1. Verify the dynamic QR token is valid and not expired
   db.get(
     `SELECT * FROM tokens WHERE session_id = ? AND token = ?`,
-    [session_id, token],
-    (err, row) => {
-      if (err || !row) return res.status(400).json({ error: 'Invalid QR code.' });
-      if (Date.now() > row.expires_at) {
-        return res.status(400).json({ error: 'QR token expired — please scan the current code.' });
+    [sessionId, token],
+    (err, tokenRow) => {
+      if (err || !tokenRow) {
+        return res.status(400).json({ error: 'Invalid or expired QR code.' });
+      }
+      if (tokenRow.expires_at && new Date(tokenRow.expires_at) < new Date()) {
+        return res.status(400).json({ error: 'QR code expired. Please scan the new one.' });
       }
 
-      db.run(
-        `INSERT INTO attendance (session_id, student_id) VALUES (?, ?)`,
-        [session_id, studentId],
-        (insertErr) => {
-          if (insertErr) {
-            return res.status(409).json({ error: 'Attendance already recorded for this session.' });
-          }
-          res.json({ message: 'Attendance marked successfully!' });
+      // 2. Find or create the student in the users table using their USN/ID
+      db.get(`SELECT * FROM users WHERE identifier = ?`, [identifier], (err, user) => {
+        const recordAttendance = (studentId) => {
+          db.run(
+            `INSERT INTO attendance (session_id, student_id, timestamp) VALUES (?, ?, datetime('now', 'localtime'))`,
+            [sessionId, studentId],
+            function (insertErr) {
+              if (insertErr) {
+                return res.status(400).json({ error: 'Attendance already marked for this USN.' });
+              }
+              res.json({ message: `✓ Attendance marked for ${name} (${identifier})!` });
+            }
+          );
+        };
+     
+        if (user) {
+          recordAttendance(user.id);
+        } else {
+          db.run(
+            `INSERT INTO users (name, identifier, password_hash, role) VALUES (?, ?, 'guest', 'student')`,
+            [name, identifier],
+            function (createErr) {
+              if (createErr) {
+                return res.status(500).json({ error: 'Could not register student record.' });
+              }
+              recordAttendance(this.lastID);
+            }
+          );
         }
-      );
-    }
-  );
-});
-
-// Admin: Get Live Attendance List
-app.get('/api/sessions/:id/attendance', (req, res) => {
-  if (!req.session.user || req.session.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin only' });
-  }
-  db.all(
-    `SELECT u.name, u.identifier, a.timestamp
-     FROM attendance a
-     JOIN users u ON a.student_id = u.id
-     WHERE a.session_id = ?
-     ORDER BY a.timestamp DESC`,
-    [req.params.id],
-    (err, rows) => {
-      if (err) return res.status(500).json({ error: err.message });
-      res.json(rows);
-    }
-  );
-});
-
-// Admin: Download CSV Report
-app.get('/api/sessions/:id/export', (req, res) => {
-  if (!req.session.user || req.session.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin only' });
-  }
-  db.all(
-    `SELECT s.title, u.name, u.identifier, a.timestamp
-     FROM attendance a
-     JOIN users u ON a.student_id = u.id
-     JOIN sessions s ON a.session_id = s.id
-     WHERE a.session_id = ?`,
-    [req.params.id],
-    (err, rows) => {
-      if (err) return res.status(500).json({ error: err.message });
-      let csv = 'Session Title,Student Name,USN / ID,Status,Timestamp\n';
-      rows.forEach((r) => {
-        csv += `"${r.title}","${r.name}","${r.identifier}","Present","${r.timestamp}"\n`;
       });
-      res.header('Content-Type', 'text/csv');
-      res.attachment(`attendance_session_${req.params.id}.csv`);
-      res.send(csv);
     }
   );
 });
-
-app.listen(PORT, () => console.log(`Server running at http://localhost:${PORT}`));
+app.listen(3000, () => {
+     console.log('Server running on http://localhost:3000');
+   });

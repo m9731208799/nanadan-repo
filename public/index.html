@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Attendance - Login</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .card { background: white; padding: 28px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 320px; }
+    input, button { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border-radius: 6px; border: 1px solid #ccc; }
+    button { background: #2563eb; color: white; border: none; font-weight: bold; cursor: pointer; }
+    .hint { font-size: 12px; color: #555; margin-top: 12px; }
+    #msg { color: #dc2626; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>QR Attendance Login</h2>
+    <input id="identifier" placeholder="Username / USN" />
+    <input id="password" type="password" placeholder="Password" />
+    <button onclick="login()">Sign In</button>
+    <p id="msg"></p>
+    <div class="hint">
+      <b>Demo Admin:</b> admin / admin123<br>
+      <b>Demo Student:</b> 1DA25IS408 / student123
+    </div>
+  </div>
+  <script>
+    async function login() {
+      const identifier = document.getElementById('identifier').value.trim();
+      const password = document.getElementById('password').value;
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('msg').innerText = data.error;
+        return;
+      }
+      window.location.href = data.user.role === 'admin' ? '/admin.html' : '/student.html';
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard - QR Attendance</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 24px; max-width: 800px; margin: auto; }
+    .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    input, button { padding: 10px; margin-right: 8px; border-radius: 6px; border: 1px solid #ccc; }
+    button { background: #2563eb; color: white; border: none; cursor: pointer; font-weight: bold; }
+    button.green { background: #16a34a; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #f1f5f9; }
+    #qrBox { text-align: center; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Admin Attendance Dashboard</h1>
+  <div class="card">
+    <input id="sessionTitle" placeholder="Session Title (e.g. ISE Lab)" style="width: 260px;" />
+    <button onclick="createSession()">Start Session</button>
+    <button class="green" id="exportBtn" style="display:none;" onclick="exportCSV()">Download CSV</button>
+    <div id="qrBox" style="display:none;">
+      <h3 id="activeTitle"></h3>
+      <img id="qrImg" alt="Dynamic QR Code" />
+      <p>Refreshing in <b id="timer">20</b> seconds</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Live Attendees</h3>
+    <table>
+      <thead><tr><th>Name</th><th>USN / ID</th><th>Timestamp</th></tr></thead>
+      <tbody id="attendees"></tbody>
+    </table>
+  </div>
+
+  <script>
+    let currentSessionId = null;
+    let countdown = 20;
+
+    async function createSession() {
+      const title = document.getElementById('sessionTitle').value || 'Class Session';
+      const res = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      if (!res.ok) return alert('Please log in as admin first.');
+      const data = await res.json();
+      currentSessionId = data.id;
+      document.getElementById('activeTitle').innerText = title;
+      document.getElementById('qrBox').style.display = 'block';
+      document.getElementById('exportBtn').style.display = 'inline-block';
+
+      loadQR();
+      loadAttendance();
+      setInterval(() => {
+        countdown--;
+        if (countdown <= 0) {
+          countdown = 20;
+          loadQR();
+        }
+        document.getElementById('timer').innerText = countdown;
+      }, 1000);
+      setInterval(loadAttendance, 3000);
+    }
+
+    async function loadQR() {
+      if (!currentSessionId) return;
+      const res = await fetch(`/api/sessions/${currentSessionId}/qr`);
+      const data = await res.json();
+      document.getElementById('qrImg').src = data.qrDataUrl;
+    }
+
+    async function loadAttendance() {
+      if (!currentSessionId) return;
+      const res = await fetch(`/api/sessions/${currentSessionId}/attendance`);
+      const rows = await res.json();
+      document.getElementById('attendees').innerHTML = rows
+        .map(r => `<tr><td>${r.name}</td><td>${r.identifier}</td><td>${r.timestamp}</td></tr>`)
+        .join('');
+    }
+
+    function exportCSV() {
+      window.location.href = `/api/sessions/${currentSessionId}/export`;
+    }
+  </script>
+</body>
+</html>

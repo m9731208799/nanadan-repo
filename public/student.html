@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Scanner - QR Attendance</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f9; padding: 20px; text-align: center; }
+    #reader { max-width: 340px; margin: 20px auto; background: white; padding: 10px; border-radius: 10px; }
+    #status { font-size: 16px; font-weight: bold; margin-top: 15px; }
+  </style>
+</head>
+<body>
+  <h2>Scan Live Attendance QR</h2>
+  <div id="reader"></div>
+  <p id="status">Point your camera at the screen...</p>
+
+  <script>
+    let scanningPaused = false;
+    async function onScanSuccess(decodedText) {
+      if (scanningPaused) return;
+      scanningPaused = true;
+      const statusEl = document.getElementById('status');
+      try {
+        const payload = JSON.parse(decodedText);
+        const res = await fetch('/api/attendance/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        statusEl.style.color = res.ok ? '#16a34a' : '#dc2626';
+        statusEl.innerText = data.message || data.error;
+      } catch (e) {
+        statusEl.style.color = '#dc2626';
+        statusEl.innerText = 'Invalid QR format.';
+      }
+      setTimeout(() => { scanningPaused = false; }, 3000);
+    }
+
+    const html5QrcodeScanner = new Html5QrcodeScanner('reader', { fps: 10, qrbox: 220 });
+    html5QrcodeScanner.render(onScanSuccess);
+  </script>
+</body>
+</html>
